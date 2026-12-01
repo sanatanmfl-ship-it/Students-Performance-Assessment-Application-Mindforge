@@ -2,15 +2,25 @@
 MindForge Labs - AI Test Generator
 Run:
     python -m pip install -r requirements.txt
-    streamlit run mindforge_test_app_v9_custom_question_count.py
+    streamlit run mindforge_test_app_v2_groq.py
 
 Uses Groq through LangChain's ChatGroq integration.
-Set GROQ_API_KEY, GROQ_MODEL, and PROFESSOR_PASSWORD in .env.
 
-Professor password:
-    Default for local testing: professor123
-    To override in PowerShell before starting Streamlit:
-        $env:PROFESSOR_PASSWORD="your_new_password"
+Settings (read from Streamlit Cloud Secrets first, then from .env):
+    GROQ_API_KEY        - your Groq API key (required)
+    GROQ_MODEL          - optional, defaults to openai/gpt-oss-120b
+    PROFESSOR_PASSWORD  - password for the Professor page (required)
+    EXAM_OPEN           - "true" or "false"; "false" closes the Student page
+
+Local (.env) example:
+    GROQ_API_KEY=gsk_xxx
+    PROFESSOR_PASSWORD=your_password
+    EXAM_OPEN=true
+
+Streamlit Cloud (Secrets) example:
+    GROQ_API_KEY = "gsk_xxx"
+    PROFESSOR_PASSWORD = "your_password"
+    EXAM_OPEN = "true"
 """
 
 import datetime as dt
@@ -33,14 +43,37 @@ from langchain_groq import ChatGroq
 
 load_dotenv()
 
+
+def read_setting(name, default=None):
+    """
+    Read a setting from Streamlit Cloud Secrets first, then from .env /
+    environment variables. Works both locally and on Streamlit Cloud.
+    """
+    try:
+        if name in st.secrets:
+            return str(st.secrets[name])
+    except Exception:
+        # No secrets file locally - fall back to .env
+        pass
+    return os.getenv(name, default)
+
+
 PASS_MARK = 60.0
 DB_FILE = "mindforge.db"
 
-GROQ_API_KEY = os.getenv("Groq_API_KEY")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+# Accept both spellings so older .env / Secrets entries keep working.
+GROQ_API_KEY = read_setting("GROQ_API_KEY") or read_setting("Groq_API_KEY")
+GROQ_MODEL = read_setting("GROQ_MODEL", "openai/gpt-oss-120b")
 
-# Use a private password stored in .env. The fallback is for local testing only.
-PROFESSOR_PASSWORD = os.getenv("PROFESSOR_PASSWORD", "Sanatan@123")
+# No hard-coded fallback: the code is in a public GitHub repo, so the
+# password must only live in .env (local) or Secrets (Streamlit Cloud).
+PROFESSOR_PASSWORD = read_setting("PROFESSOR_PASSWORD")
+
+
+def exam_is_open():
+    """Exam switch: set EXAM_OPEN to "false" in Secrets/.env to close it."""
+    value = str(read_setting("EXAM_OPEN", "true")).strip().lower()
+    return value in ("true", "yes", "1", "on", "open")
 
 
 # ---------------------------------------------------------------------
@@ -572,6 +605,13 @@ def display_answer_key(questions):
 def professor_page():
     st.sidebar.subheader("Professor access")
 
+    if not PROFESSOR_PASSWORD:
+        st.error(
+            "Professor password is not configured. Add PROFESSOR_PASSWORD to "
+            ".env (local) or to Secrets (Streamlit Cloud)."
+        )
+        return
+
     entered_password = st.sidebar.text_input(
         "Professor password",
         type="password",
@@ -583,6 +623,17 @@ def professor_page():
         return
 
     st.success("Professor access granted.")
+
+    if exam_is_open():
+        st.info(
+            "Exam status: OPEN — students can take tests. "
+            "To close it, set EXAM_OPEN = \"false\" in Secrets."
+        )
+    else:
+        st.warning(
+            "Exam status: CLOSED — students see a 'closed' message. "
+            "To reopen it, set EXAM_OPEN = \"true\" in Secrets."
+        )
 
     create_tab, results_tab = st.tabs(["Create Test", "Results"])
 
@@ -1005,6 +1056,12 @@ def student_page():
             st.error("Please enter your full name before submitting.")
             return
 
+        # If the tutor closed the exam while a student was writing it,
+        # do not accept the submission.
+        if not exam_is_open():
+            st.error("The exam has been closed. Your submission was not recorded.")
+            return
+
         answer_indices = [
             question["options"].index(selected_answer)
             if selected_answer is not None
@@ -1099,9 +1156,14 @@ def main():
     )
 
     if selected_role == "Professor":
+        # Professors can always log in, even when the exam is closed.
         professor_page()
-    else:
+    elif exam_is_open():
         student_page()
+    else:
+        st.warning(
+            "The exam is now closed. Please contact your tutor."
+        )
 
     st.sidebar.divider()
 
