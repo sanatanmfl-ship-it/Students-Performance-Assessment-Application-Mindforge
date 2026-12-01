@@ -5,10 +5,11 @@ Run:
     streamlit run mindforge_test_recursive_flint.py
 
 Uses OpenRouter through LangChain's ChatOpenAI integration.
-Set Open_router_api_key, OPENROUTER_MODEL, and PROFESSOR_PASSWORD in .env.
+Set Open_router_api_key, OPENROUTER_MODEL, PROFESSOR_PASSWORD, and EXAM_OPEN in .env.
 
 Professor password:
     Set PROFESSOR_PASSWORD in your .env file before starting Streamlit.
+    Set EXAM_OPEN=true to allow students, or EXAM_OPEN=false to close the exam.
 """
 
 import datetime as dt
@@ -44,6 +45,12 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 # Use a private password stored in .env. The fallback is for local testing only.
 PROFESSOR_PASSWORD = os.getenv("PROFESSOR_PASSWORD")
+
+
+def exam_is_open():
+    """Read the exam availability switch from the .env file."""
+    value = str(os.getenv("EXAM_OPEN", "true")).strip().lower()
+    return value in ("true", "yes", "1", "on", "open")
 
 
 # ---------------------------------------------------------------------
@@ -601,6 +608,17 @@ def professor_page():
 
     st.success("Professor access granted.")
 
+    if exam_is_open():
+        st.info(
+            'Exam status: OPEN — students can take tests. '
+            'To close it, set EXAM_OPEN = "false" in your .env file.'
+        )
+    else:
+        st.warning(
+            'Exam status: CLOSED — students see the closed-exam message. '
+            'To reopen it, set EXAM_OPEN = "true" in your .env file.'
+        )
+
     create_tab, results_tab = st.tabs(["Create Test", "Results"])
 
     with create_tab:
@@ -1022,6 +1040,12 @@ def student_page():
             st.error("Please enter your full name before submitting.")
             return
 
+        # If the professor closed the exam while a student was writing it,
+        # do not accept the submission.
+        if not exam_is_open():
+            st.error("The exam is now closed. Please contact your tutor.")
+            return
+
         answer_indices = [
             question["options"].index(selected_answer)
             if selected_answer is not None
@@ -1117,8 +1141,10 @@ def main():
 
     if selected_role == "Professor":
         professor_page()
-    else:
+    elif exam_is_open():
         student_page()
+    else:
+        st.warning("The exam is now closed. Please contact your tutor.")
 
     st.sidebar.divider()
 
