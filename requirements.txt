@@ -1,0 +1,32 @@
+streamlit
+pandas
+requests
+
+openpyxl
+
+dotenv
+langchain-google-genai # gemini-3.8-flash For Google
+
+langchain-core
+langchain-ollama  # qwen2.5:3b Direct Downloaded in device no API Transfer
+## For Ollama Embeddings , nomic-embed-text
+langchain
+langchain-classic # Only for Structured Output Parser
+
+langchain-groq  ## Different LLM models  ## openai/gpt-oss-120b
+langchain-mistralai  ## ministral-8b-latest  or ministral-3b-2512
+
+langchain-community  ## For Document Loaders specifically
+
+# Cohere
+langchain-cohere ## command-a-plus-05-2026 ,command-a-03-2025
+
+# OpenRouter and other OpenAI-compatible endpoints
+langchain-openai  ## liquid/lfm-3-1.7b:free
+
+
+## base_url="https://openrouter.ai/api/v1"
+
+# NVIDIA native integration
+langchain-nvidia-ai-endpoints  ## nvidia/nemotron-3.5-lightning-30b-a3b
+
