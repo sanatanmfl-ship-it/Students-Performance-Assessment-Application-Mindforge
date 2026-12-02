@@ -29,4 +29,6 @@ langchain-openai  ## liquid/lfm-3-1.7b:free
 
 # NVIDIA native integration
 langchain-nvidia-ai-endpoints  ## nvidia/nemotron-3.5-lightning-30b-a3b
-
+## Transfer from sqlite to MySQL
+mysql-connector-python
+certifi
